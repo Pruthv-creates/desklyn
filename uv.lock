@@ -1,0 +1,61 @@
+version = 1
+revision = 5
+requires-python = ">=3.12"
+
+[manifest]
+members = [
+    "desklyn-agent",
+    "desklyn-api",
+    "desklyn-evals",
+    "desklyn-shared",
+    "desklyn-worker",
+]
+
+[[package]]
+name = "desklyn-agent"
+version = "0.1.0"
+source = { editable = "agent" }
+dependencies = [
+    { name = "desklyn-shared" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "desklyn-shared", editable = "shared" }]
+
+[[package]]
+name = "desklyn-api"
+version = "0.1.0"
+source = { editable = "api" }
+dependencies = [
+    { name = "desklyn-shared" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "desklyn-shared", editable = "shared" }]
+
+[[package]]
+name = "desklyn-evals"
+version = "0.1.0"
+source = { editable = "evals" }
+dependencies = [
+    { name = "desklyn-shared" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "desklyn-shared", editable = "shared" }]
+
+[[package]]
+name = "desklyn-shared"
+version = "0.1.0"
+source = { editable = "shared" }
+
+[[package]]
+name = "desklyn-worker"
+version = "0.1.0"
+source = { editable = "worker" }
+dependencies = [
+    { name = "desklyn-shared" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "desklyn-shared", editable = "shared" }]
