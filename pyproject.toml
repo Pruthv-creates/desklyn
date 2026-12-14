@@ -1,0 +1,10 @@
+# Workspace root. It's "virtual": it has no [project] of its own, it only groups the packages
+# below so they share one .venv, one uv.lock and one set of dev tools.
+[tool.uv.workspace]
+members = [
+    "shared",
+    "agent",
+    "api",
+    "worker",
+    "evals",
+]
