@@ -283,7 +283,7 @@ Booking idempotency keys live in Postgres beside the booking, so they survive re
 desklyn/
 ├── CLAUDE.md        project brief Claude Code reads every session
 ├── .claude/         Claude Code settings and the /day and /wrap skills
-├── docs/            DESKLYN.md (this guide), STATUS.md, interview-answers.md, company/, archive/, adr/, notes/, runbook.md, drills.md
+├── docs/            DESKLYN.md (this guide), STATUS.md, company/, archive/, adr/, notes/, runbook.md, drills.md
 ├── shared/          Pydantic models, availability engine, PII masking (no I/O)
 ├── agent/           LiveKit agent: prompts, tools, call rules
 ├── api/             FastAPI app, services, Alembic migrations
