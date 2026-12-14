@@ -5,6 +5,7 @@ AI voice receptionist for Indian clinics. It answers a clinic's busy, unanswered
 - The full plan (PRD, tech design, the 21 days, interview prep) is `docs/DESKLYN.md`. Read the part you need before any change that spans more than one file.
 - Live progress and decisions newer than the guide are in docs/STATUS.md, imported below. When the two disagree, STATUS.md wins.
 - Interview answers log: `docs/interview-answers.md`. Daily notes: `docs/notes/dayNN.md`.
+- Background only, for context: `docs/company/` (the company plan, production standards shared by all three products, and the other two products' docs) and `docs/archive/` (earlier Desklyn plans, kept as history). Never plan from them; where they differ, the guide and STATUS.md win.
 
 @docs/STATUS.md
 
@@ -38,7 +39,7 @@ I'm Pruthvi, a Computer Engineering student. I'm building Desklyn to learn AI en
 - evals/   scenarios, speech bake-off, simulation runs, reports
 - web/     Next.js dashboard (TypeScript)
 - infra/   docker-compose, Caddy, k6, deploy scripts
-- docs/    the guide, status, notes, interview answers, ADRs
+- docs/    the guide, status, notes, interview answers, ADRs; company/ and archive/ are background
 
 ## Commands (update these once the Day 1 skeleton exists)
 

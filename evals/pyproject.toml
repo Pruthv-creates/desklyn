@@ -1,0 +1,18 @@
+[project]
+name = "desklyn-evals"
+version = "0.1.0"
+description = "Scenarios, speech bake-off, simulation runs and reports."
+requires-python = ">=3.12"
+# Only shared for now: scenarios describe expected outcomes with the shared models.
+# Add agent on Day 18 only if LiveKit simulations need to import it in-process; never api (test it over HTTP).
+dependencies = ["desklyn-shared"]
+
+[tool.uv.sources]
+desklyn-shared = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13.15,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "evals"  # import name: `import evals`, not `import desklyn_evals`
