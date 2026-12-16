@@ -22,7 +22,7 @@
 
 **The agent talks; the API and Postgres decide what's true.**
 
-- **One call is one LiveKit room with one agent.** The agent never touches the database. It can only call narrow API tools.
+- **One call is one LiveKit room with one agent.** The agent never reads or changes bookings in the database. It can only call narrow API tools. If the API is down, it can save a callback message to one insert-only table.
 - **The API is the only service that writes bookings.** A Postgres exclusion constraint, not a check in application code, rejects any overlapping slot.
 - **Everything slow runs after the call.** Celery workers run a LangGraph workflow for the summary, the WhatsApp confirmation and reminders, so the caller never waits on them.
 
@@ -56,11 +56,12 @@
 ```text
 desklyn/
 ├── shared/   Pydantic models, availability engine, PII masking (pure, no I/O)
+├── db/       SQLAlchemy tables and Alembic migrations (planned)
 ├── agent/    LiveKit voice agent: prompts, tools, call rules
-├── api/      FastAPI app, services, Alembic migrations
-├── worker/   Celery tasks and the LangGraph after-call workflow
+├── api/      FastAPI app, auth, booking services
+├── worker/   Celery tasks, the LangGraph after-call workflow, WhatsApp client
 ├── evals/    Scenarios, speech bake-off, simulated calls, reports
-├── web/      Next.js dashboard
+├── web/      Frontend: the owner's Next.js dashboard
 ├── infra/    docker-compose, Caddy, deploy scripts
 └── docs/     Build guide, status, architecture images
 ```

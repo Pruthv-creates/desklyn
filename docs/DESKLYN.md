@@ -267,13 +267,13 @@ Return arrows are left out: each API call answers before the agent speaks again.
 
 ### Services and repo layout
 
-**Five parts, each with one job. Only the API writes bookings.**
+**Five parts, each with one job. Only the API makes, moves or cancels bookings.** A worker that needs a change, such as a patient tapping Cancel, calls the API's `/internal/*` routes. Its one direct write is the sweep that releases expired holds.
 
 | Part | Runs on | Its job | Talks to |
 | --- | --- | --- | --- |
 | Agent (LiveKit Agents, Python) | LiveKit Cloud, India region | The live call: speech in and out, turn-taking, tools | API `/internal/*`, LiveKit |
 | API (FastAPI) | One AWS EC2 instance in Mumbai, Docker Compose | Source of truth for settings and bookings; webhooks; the owner API | Postgres, Redis, workers |
-| Workers (Celery) | The same instance | After-call LangGraph flow, reminders, digest, hold expiry, retention | Postgres, Redis, WhatsApp, Groq |
+| Workers (Celery) | The same instance | After-call LangGraph flow, reminders, digest, hold expiry, retention | API `/internal/*`, Postgres, Redis, WhatsApp, Groq |
 | Dashboard (Next.js) | Vercel | Owner setup, bookings, calls, browser test call | API `/v1/*`, Supabase Auth, LiveKit |
 | Data | Supabase Postgres (Mumbai); Redis | Postgres: bookings, calls, graph checkpoints, outbox. Redis: rate limits, short-lived dedupe keys, the job queue | — |
 
@@ -285,13 +285,43 @@ desklyn/
 ├── .claude/         Claude Code settings and the /day and /wrap skills
 ├── docs/            DESKLYN.md (this guide), STATUS.md, company/, archive/, adr/, notes/, runbook.md, drills.md
 ├── shared/          Pydantic models, availability engine, PII masking (no I/O)
+├── db/              SQLAlchemy tables, sessions, Alembic migrations (from Day 4)
 ├── agent/           LiveKit agent: prompts, tools, call rules
-├── api/             FastAPI app, services, Alembic migrations
-├── worker/          Celery tasks, LangGraph after-call graph
+├── api/             FastAPI app, auth, booking services
+├── worker/          Celery tasks, LangGraph after-call graph, WhatsApp client
 ├── evals/           scenarios, speech bake-off, simulation runs, reports
 ├── web/             Next.js dashboard
 └── infra/           docker-compose, Caddy, k6, deploy scripts
 ```
+
+**`web/` is the frontend. `agent/`, `api/` and `worker/` are the backend, split because each runs as its own process.** `shared/` and `db/` are libraries they import, and never run on their own.
+
+**Who may import whom.** Arrows point one way, and no running part imports another:
+
+| Package | May import | Reaches the rest by |
+| --- | --- | --- |
+| `shared` | nothing of ours | — |
+| `db` | `shared` | — |
+| `api` | `shared`, `db` | Queues worker jobs by task name, so it never imports `worker` |
+| `worker` | `shared`, `db` | Calls the API over HTTP to change a booking |
+| `agent` | `shared` | Calls the API over HTTP. Its one database access is an insert-only key for `outbox`, used when the API is down |
+| `evals` | `shared` | Calls the API over HTTP |
+
+**Inside each part.** This is the target. Create a folder on the day its first real file arrives, never empty:
+
+```text
+shared/src/shared/    models/ · availability.py (Day 5) · pii.py
+db/                   alembic.ini · migrations/ (Day 4)
+db/src/db/            tables/ · session.py · holds.py (the expired-hold release, Day 6)
+api/src/api/          services/ (Day 6) · main.py · config.py · auth/ · routes/ (Day 7)
+                      routes/ has internal, v1, webhooks, admin and health
+agent/src/agent/      main.py (Day 2) · prompts/ · tools/ · api_client.py (Day 8) · rules/ (Day 9)
+worker/src/worker/    celery_app.py · graph/ (Day 11) · whatsapp/ (Day 12) · tasks/ (Day 13)
+web/src/              app/ (pages) · components/ · lib/ (API client, auth) (Day 16)
+.github/workflows/    ci.yml (Day 1) · deploy.yml (Day 20)
+```
+
+`api/`, `agent/` and `worker/` each get their own Dockerfile on Day 20.
 
 ### Endpoints
 
@@ -807,7 +837,7 @@ Show me how to run both configs against the cases with the LiveKit CLI agent deb
 **Build with Claude**
 
 ```text
-Teaching mode. In api/, set up SQLAlchemy 2.0 (async, asyncpg) and Alembic, then create the schema from the Data model section of docs/DESKLYN.md: businesses, staff, services, availability_rules, exceptions, bookings, callers, calls, messages, reminders, usage_events, audit_log, plus outbox (messages the agent writes when the API is down).
+Teaching mode. Create a new uv workspace package, db/ (src layout, its own tests/, added to the root pyproject's workspace members, mypy files and pytest testpaths). api and worker depend on it; agent and evals must not. In db/, set up SQLAlchemy 2.0 (async, asyncpg) and Alembic, then create the schema from the Data model section of docs/DESKLYN.md: businesses, staff, services, availability_rules, exceptions, bookings, callers, calls, messages, reminders, usage_events, audit_log, plus outbox (messages the agent writes when the API is down).
 - Timestamps are timestamptz. bookings.during is a half-open tstzrange that includes the service buffer. Money is paise (integer).
 - Enable btree_gist and add the exclusion constraint no_double_booking (staff_id WITH =, during WITH &&) WHERE status IN ('held','confirmed').
 - Unique (business_id, idempotency_key) on bookings.
@@ -874,7 +904,7 @@ Teaching mode. In api/, write the booking service layer (no HTTP yet):
 - confirm(booking_id, idempotency_key): held becomes confirmed if not expired; the same key twice returns the same result; an expired hold raises HoldExpired.
 - reschedule(booking_id, new_start, idempotency_key): hold the new slot and cancel the old one in one transaction.
 - cancel(booking_id, idempotency_key).
-- release_expired_holds() for a 30-second job.
+- release_expired_holds() for a 30-second job. Put this one in db/, because the worker runs it and can't import api.
 - Every write adds an audit_log row.
 Tests on a real Postgres: 50 concurrent holds on one slot leave exactly one; one key replayed 10 times makes one booking; an expired hold can't be confirmed and its slot frees up; a failed reschedule leaves the original booking untouched.
 Explain where each transaction starts and ends, and why.
@@ -1037,9 +1067,9 @@ Draw the graph as Mermaid in docs/. Plan first.
 
 ```text
 Teaching mode. Build the WhatsApp integration:
-- A client in shared/whatsapp: send_template(...) and send_interactive_list(...), with timeouts, backoff retries only on 5xx and 429, and typed errors.
+- A client in worker/src/worker/whatsapp/ (only the worker sends messages; shared/ has no I/O): send_template(...) and send_interactive_list(...), with timeouts, backoff retries only on 5xx and 429, and typed errors.
 - Template definitions for submission (utility category, English and Hindi): booking_confirmed with Reschedule and Cancel quick-reply buttons, booking_reminder and booking_cancelled. Each names the clinic.
-- Webhook handler: verify the GET handshake; on POST, verify the signature, dedupe by message id, map button payloads to (booking_id, action) and queue a resume of that booking's graph. Status updates (sent, delivered, read, failed) update the messages table.
+- Webhook handler in api/: verify the GET handshake; on POST, verify the signature, dedupe by message id, map button payloads to (booking_id, action) and queue a resume of that booking's graph by task name, without importing worker. The resumed graph changes the booking through the API's /internal routes, with an Idempotency-Key. Status updates (sent, delivered, read, failed) update the messages table.
 - Reschedule: on a tap, send a list of the next 3 free slots; on a selection, hold and confirm, then send the new confirmation.
 - Tests: valid, invalid and replayed signatures; payload snapshots; a full fake flow.
 Tell me which messages are allowed only inside the 24-hour window.
@@ -1268,7 +1298,7 @@ I built Desklyn, a voice receptionist for Indian clinics. A clinic forwards its 
 
 The live call runs on LiveKit Agents: streaming speech-to-text, a small, fast model on Groq that calls tools, and streaming speech back. A turn detector and adaptive interruption handling keep the conversation natural, and p95 response time on phone lines is \[number\].
 
-The agent never touches the database. It calls narrow API tools, and Postgres makes double-booking impossible with an exclusion constraint. Every write carries an idempotency key, so retries are safe.
+The agent never reads or changes bookings in the database. It calls narrow API tools, and Postgres makes double-booking impossible with an exclusion constraint. Every write carries an idempotency key, so retries are safe.
 
 After the call, a LangGraph workflow summarises it, sends the WhatsApp confirmation and waits, sometimes for days, for the patient to tap Reschedule or Cancel, resuming from a Postgres checkpoint.
 
