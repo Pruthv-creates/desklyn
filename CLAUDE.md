@@ -32,22 +32,25 @@ I'm Pruthvi, a Computer Engineering student. I'm building Desklyn to learn AI en
 ## Layout
 
 - shared/  Pydantic models, availability engine, PII masking (pure, no I/O)
+- db/      SQLAlchemy tables, sessions, Alembic migrations (created on Day 4)
 - agent/   LiveKit Agents voice agent: prompts, tools, call rules
-- api/     FastAPI app, services, Alembic migrations
-- worker/  Celery tasks and the LangGraph after-call graph
+- api/     FastAPI app, auth, booking services
+- worker/  Celery tasks, the LangGraph after-call graph, WhatsApp client
 - evals/   scenarios, speech bake-off, simulation runs, reports
 - web/     Next.js dashboard (TypeScript)
 - infra/   docker-compose, Caddy, k6, deploy scripts
 - docs/    the guide, status, notes, ADRs; company/ and archive/ are background
+
+Imports go one way: api and worker may import shared and db; agent and evals only shared. agent, api and worker never import each other. The folders inside each part are in the guide's "Services and repo layout"; create one only when its first real file arrives.
 
 ## Commands (update these once the Day 1 skeleton exists)
 
 - `uv sync`: install Python dependencies
 - `uv run pytest -q`: all Python tests
 - `uv run ruff check . && uv run ruff format .`: lint and format
-- `uv run mypy shared api worker`: type checks
+- `uv run mypy`: type checks (the folders are listed in pyproject.toml)
 - `docker compose -f infra/docker-compose.yml up -d`: local Postgres and Redis
-- `uv run alembic upgrade head`: migrations
+- `uv run alembic -c db/alembic.ini upgrade head`: migrations (from Day 4)
 
 ## Rules
 
