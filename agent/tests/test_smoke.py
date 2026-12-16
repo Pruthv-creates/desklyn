@@ -1,6 +1,5 @@
-import shared
-
 import agent
+import shared
 
 
 def test_agent_imports_and_sees_shared() -> None:

@@ -1,6 +1,5 @@
-import shared
-
 import api
+import shared
 
 
 def test_api_imports_and_sees_shared() -> None:
